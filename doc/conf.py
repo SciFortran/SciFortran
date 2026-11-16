@@ -33,9 +33,9 @@ copyright = u'2026, Adriano Amaricci, Lorenzo Crippa, Samuele Giuli, Gabriele Be
 author = u'Adriano Amaricci, Lorenzo Crippa, Samuele Giuli, Gabriele Bellomia, Giacomo Mazza'
 
 # The short X.Y version
-version = u'4.26'
+version = u'4.29'
 # The full version, including alpha/beta/rc tags
-release = u'4.26.0'
+release = u'4.29.0'
 
 
 # -- General configuration ---------------------------------------------------
@@ -120,6 +120,7 @@ fortran_src=[
     os.path.abspath('../src/SF_SPARSE/SF_SPARSE_CSC_Z.f90'),
     os.path.abspath('../src/SF_SPECIAL'),
     os.path.abspath('../src/SF_SP_LINALG'),
+    os.path.abspath('../src/SF_PRIMME'),
     os.path.abspath('../src/SF_TIMER'),
     ]
 

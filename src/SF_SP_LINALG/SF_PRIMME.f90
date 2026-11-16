@@ -1,4 +1,18 @@
 module SF_PRIMME
+  !:synopsis: Eigensolvers for the lowest eigenpairs of large sparse matrices, based on the PRIMME library
+  !Interface to the `PRIMME <https://github.com/primme/primme>`__  library (PReconditioned Iterative MultiMethod Eigensolver) to compute the lowest eigenpairs of a large
+  !sparse real symmetric or complex hermitian matrix :math:`H`. The matrix is never needed explicitly: only its action on vectors
+  !is used, through a user callback.
+  !
+  !Example, with :code:`my_matvec` a routine with the interface :f:func_inline:`primme_matvec_d`:
+  !
+  !.. code-block:: fortran
+  !
+  !   procedure(primme_matvec_d), pointer :: MatVec
+  !   real(8) :: eval(4), evec(Ns,4)
+  !   MatVec => my_matvec
+  !   call primme_eigsh(MatVec, eval, evec)
+  !
   USE ISO_C_BINDING, only: c_ptr,c_int,c_int64_t,c_double,c_funloc,c_f_pointer,c_associated,c_null_ptr
 #ifdef _MPI
   use MPI
@@ -22,54 +36,103 @@ module SF_PRIMME
   !correction vector and its associated Ritz shift.
   abstract interface
     subroutine primme_matvec_d(n,vin,vout)
+      !Interface of the real matrix-vector product callback, applied to one vector at a time.
+      !
+      !Applies the matrix :math:`H` to one real vector, :code:`vout = H*vin`. A routine with this interface is passed, as a procedure
+      !pointer, to :f:func_inline:`primme_eigsh`. In the parallel versions the vectors are the local chunk of the distributed vectors,
+      !:code:`n` being the local size.
+      !
       import c_double
-      integer, intent(in)         :: n
-      real(c_double), intent(in)  :: vin(n)
-      real(c_double), intent(out) :: vout(n)
+      integer, intent(in)         :: n  !size of the vectors (local chunk if MPI)
+      real(c_double), intent(in)  :: vin(n)  !input vector
+      real(c_double), intent(out) :: vout(n)  !output vector, vout=H*vin
     end subroutine primme_matvec_d
     !
     subroutine primme_matvec_z(n,vin,vout)
+      !Interface of the complex matrix-vector product callback, applied to one vector at a time.
+      !
+      !Applies the matrix :math:`H` to one complex vector, :code:`vout = H*vin`. A routine with this interface is passed, as a procedure
+      !pointer, to :f:func_inline:`primme_eigsh`. In the parallel versions the vectors are the local chunk of the distributed vectors,
+      !:code:`n` being the local size.
+      !
       import c_double
-      integer, intent(in)            :: n
-      complex(c_double), intent(in)  :: vin(n)
-      complex(c_double), intent(out) :: vout(n)
+      integer, intent(in)            :: n  !size of the vectors (local chunk if MPI)
+      complex(c_double), intent(in)  :: vin(n)  !input vector
+      complex(c_double), intent(out) :: vout(n)  !output vector, vout=H*vin
     end subroutine primme_matvec_z
     !
     subroutine primme_matmat_d(n,nvec,vin,vout)
+      !Interface of the real matrix-matrix product callback, applied to a block of vectors.
+      !
+      !Applies the matrix :math:`H` to :code:`nvec` real vectors stored as the columns of a matrix, :code:`vout = H*vin`. A routine
+      !with this interface is passed, as a procedure pointer, to :f:func_inline:`primme_eigsh` in the block form of the call. In the
+      !parallel versions the columns are the local chunks of the distributed vectors, :code:`n` being the local size.
+      !
       import c_double
-      integer, intent(in)         :: n,nvec
-      real(c_double), intent(in)  :: vin(n,nvec)
-      real(c_double), intent(out) :: vout(n,nvec)
+      integer, intent(in)         :: n  !number of rows of the blocks (local rows if MPI)
+      integer, intent(in)         :: nvec  !number of vectors in the block (columns)
+      real(c_double), intent(in)  :: vin(n,nvec)  !input block, one vector per column
+      real(c_double), intent(out) :: vout(n,nvec)  !output block, vout=H*vin
     end subroutine primme_matmat_d
     !
     subroutine primme_matmat_z(n,nvec,vin,vout)
+      !Interface of the complex matrix-matrix product callback, applied to a block of vectors.
+      !
+      !Applies the matrix :math:`H` to :code:`nvec` complex vectors stored as the columns of a matrix, :code:`vout = H*vin`. A routine
+      !with this interface is passed, as a procedure pointer, to :f:func_inline:`primme_eigsh` in the block form of the call. In the
+      !parallel versions the columns are the local chunks of the distributed vectors, :code:`n` being the local size.
+      !
       import c_double
-      integer, intent(in)            :: n,nvec
-      complex(c_double), intent(in)  :: vin(n,nvec)
-      complex(c_double), intent(out) :: vout(n,nvec)
+      integer, intent(in)            :: n  !number of rows of the blocks (local rows if MPI)
+      integer, intent(in)            :: nvec  !number of vectors in the block (columns)
+      complex(c_double), intent(in)  :: vin(n,nvec)  !input block, one vector per column
+      complex(c_double), intent(out) :: vout(n,nvec)  !output block, vout=H*vin
     end subroutine primme_matmat_z
     !
     subroutine primme_preconditioner_d(n,vin,vout,shift)
+      !Interface of the real preconditioner callback, applied to one vector at a time.
+      !
+      !Applies to one real vector an approximation of the inverse of :math:`H - \sigma`, :code:`vout` :math:`\simeq (H - \sigma)^{-1}`
+      !:code:`vin`, where :math:`\sigma` is the shift, the approximate eigenvalue that PRIMME associates to the vector. A routine with
+      !this interface is passed, as a procedure pointer, to the optional argument :code:`Preconditioner` of :f:func_inline:`primme_eigsh`,
+      !which switches the preconditioning on.
+      !
       import c_double
-      integer, intent(in)         :: n
-      real(c_double), intent(in)  :: vin(n)
-      real(c_double), intent(out) :: vout(n)
-      real(c_double), intent(in)  :: shift
+      integer, intent(in)         :: n  !size of the vectors (local chunk if MPI)
+      real(c_double), intent(in)  :: vin(n)  !vector to precondition
+      real(c_double), intent(out) :: vout(n)  !preconditioned vector
+      real(c_double), intent(in)  :: shift  !shift, approximate eigenvalue assigned by PRIMME to vin
     end subroutine primme_preconditioner_d
     !
     subroutine primme_preconditioner_z(n,vin,vout,shift)
+      !Interface of the complex preconditioner callback, applied to one vector at a time.
+      !
+      !Applies to one complex vector an approximation of the inverse of :math:`H - \sigma`, :code:`vout` :math:`\simeq (H - \sigma)^{-1}`
+      !:code:`vin`, where :math:`\sigma` is the shift, the approximate eigenvalue that PRIMME associates to the vector. A routine with
+      !this interface is passed, as a procedure pointer, to the optional argument :code:`Preconditioner` of :f:func_inline:`primme_eigsh`,
+      !which switches the preconditioning on.
+      !
       import c_double
-      integer, intent(in)            :: n
-      complex(c_double), intent(in)  :: vin(n)
-      complex(c_double), intent(out) :: vout(n)
-      real(c_double), intent(in)     :: shift
+      integer, intent(in)            :: n  !size of the vectors (local chunk if MPI)
+      complex(c_double), intent(in)  :: vin(n)  !vector to precondition
+      complex(c_double), intent(out) :: vout(n)  !preconditioned vector
+      real(c_double), intent(in)     :: shift  !shift, approximate eigenvalue assigned by PRIMME to vin
     end subroutine primme_preconditioner_z
     !
     subroutine primme_global_sum_real(sendBuf,recvBuf,count,primme,ierr) bind(c)
+      !Interface of the global sum callback used by PRIMME in the parallel versions.
+      !
+      !Sums :code:`count` elements of type :code:`real(c_double)` over all the MPI processes, the result being available on every
+      !process, as :code:`MPI_Allreduce` with :code:`MPI_SUM` does. If :code:`sendBuf` and :code:`recvBuf` coincide the sum is done in
+      !place. A routine with this interface is passed to the optional argument :code:`GlobalSumReal` of :f:func_inline:`primme_eigsh`;
+      !by default a sum with :code:`MPI_Allreduce` on the communicator of the call is used. The routine has C binding.
+      !
       import c_ptr,c_int
-      type(c_ptr), value         :: sendBuf,recvBuf,primme
-      integer(c_int), intent(in) :: count
-      integer(c_int)             :: ierr
+      type(c_ptr), value         :: sendBuf  !pointer to the values to sum, local to each process
+      type(c_ptr), value         :: recvBuf  !pointer to the buffer receiving the sum (may coincide with sendBuf)
+      type(c_ptr), value         :: primme  !PRIMME parameters structure, passed through
+      integer(c_int), intent(in) :: count  !number of elements to sum
+      integer(c_int)             :: ierr  !exit code, 0 on success
     end subroutine primme_global_sum_real
   end interface
   !
@@ -95,6 +158,46 @@ module SF_PRIMME
   !
   !Public interfaces
   interface primme_eigsh
+    !This subroutine computes the lowest :code:`Neigen=size(eval)` eigenpairs of a large sparse real symmetric
+    !(:f:func_inline:`sp_eigh_primme_d`, :f:func_inline:`sp_eigh_primme_block_d`) or complex hermitian
+    !(:f:func_inline:`sp_eigh_primme_z`, :f:func_inline:`sp_eigh_primme_block_z`) matrix :math:`H`, which is defined only through
+    !its action on vectors, given by a user callback. It uses the PRIMME library (:code:`dprimme` for real and :code:`zprimme` for
+    !complex matrices), selecting the smallest algebraic eigenvalues.
+    !
+    !The eigenvalues are returned in :f:var:`eval` in ascending order, and the eigenvectors in the columns of :f:var:`evec`, which
+    !has shape :code:`[Ns,>=Neigen]`, :code:`evec(:,j)` being associated to :code:`eval(j)`; only the first :code:`Neigen` columns
+    !are used. The eigenvalues are real also for complex hermitian matrices. The first :f:var:`initSize` columns of :f:var:`evec`
+    !on input are used as initial guesses.
+    !
+    !The matrix is applied in one of two ways, which also fix the form of the call:
+    !
+    !* :code:`primme_eigsh(MatVec,eval,evec,...)`: :f:var:`MatVec` is a procedure pointer to a routine with the interface
+    !  :f:func_inline:`primme_matvec_d` (:f:func_inline:`primme_matvec_z` for complex matrices), applied to one vector at a time;
+    !* :code:`primme_eigsh(eval,evec,MatMat,...)`: :f:var:`MatMat` is a procedure pointer to a routine with the interface
+    !  :f:func_inline:`primme_matmat_d` (:f:func_inline:`primme_matmat_z`), applied to a block of vectors stored as the columns of a
+    !  matrix, at most :f:var:`MaxBlockSize` per call.
+    !
+    !All the optional arguments retain the PRIMME defaults when omitted. :f:var:`method` selects the PRIMME method:
+    !:code:`PRIMME_DYNAMIC` (default) switches dynamically between the two others, :code:`PRIMME_DEFAULT_MIN_TIME` aims at the
+    !shortest time, for cheap matrix-vector products, and :code:`PRIMME_DEFAULT_MIN_MATVECS` at the fewest matrix-vector products.
+    !The optional :f:var:`Preconditioner`, if present, is applied to one correction vector at a time and switches the
+    !preconditioning on; see :f:func_inline:`primme_preconditioner_d` (:f:func_inline:`primme_preconditioner_z`). The optional
+    !arguments :f:var:`iexit`, :f:var:`NumOp`, :f:var:`Niter`, :f:var:`Nconv`, :f:var:`rnorm`, :f:var:`NumPrec`,
+    !:f:var:`TimePrec` and :f:var:`NumMatVecCalls` return the PRIMME exit status, the numbers of matrix-vector products, of outer
+    !iterations, of converged eigenpairs, the residual norms, the number and the time of the preconditioner applications and the
+    !number of calls to the callback (one per vector for :f:var:`MatVec`, one per block for :f:var:`MatMat`).
+    !
+    !The parallel versions are available only when compiling with :code:`_MPI`. They take the MPI communicator :f:var:`MpiComm` as
+    !first argument, and the optional :f:var:`GlobalSumReal`, see :f:func_inline:`primme_global_sum_real`, right after the
+    !mandatory arguments (by default a sum with :code:`MPI_Allreduce` on :f:var:`MpiComm` is used). The vectors are distributed
+    !over the processes in chunks: the callback acts on the local chunk, :f:var:`evec` holds the local rows, the dimension of the
+    !matrix is the sum of the local sizes, and the eigenvalues are the same on all the processes.
+    !
+    !The program stops if :f:var:`evec` has less than :code:`Neigen` columns, if :f:var:`initSize` is negative or larger than
+    !:code:`Neigen` (or than the number of columns of :f:var:`evec` in the serial versions), if :f:var:`rnorm` has less than
+    !:code:`Neigen` elements, or if a PRIMME parameter cannot be set. A failure of PRIMME itself does not stop the program: it
+    !is reported by :f:var:`iexit`. The callbacks are kept in module variables during the call, so the routine is not re-entrant.
+    !
     module procedure sp_eigh_primme_d
     module procedure sp_eigh_primme_z
     module procedure sp_eigh_primme_block_d
@@ -108,6 +211,8 @@ module SF_PRIMME
   end interface primme_eigsh
   !
   interface sp_eigh_primme
+    !A wrapper for :f:func_inline:`primme_eigsh`.
+    !
     module procedure sp_eigh_primme_d
     module procedure sp_eigh_primme_z
     module procedure sp_eigh_primme_block_d
@@ -128,7 +233,7 @@ module SF_PRIMME
   public :: PRIMME_DYNAMIC
   public :: PRIMME_DEFAULT_MIN_TIME
   public :: PRIMME_DEFAULT_MIN_MATVECS
-  !
+
   !
   !Local variables
   logical, save :: active_mpi = .false.

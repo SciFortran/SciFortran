@@ -2,22 +2,35 @@
   ! eval is replicated and evec stores local rows. GlobalSumReal defaults to
   ! the module MPI reduction. Optional PRIMME settings retain their defaults.
   subroutine sp_eigh_primme_mpi_d(MpiComm,MatVec,eval,evec,GlobalSumReal,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
-    integer, intent(in)                             :: MpiComm
-    procedure(primme_matvec_d), pointer, intent(in) :: MatVec
-    real(c_double), intent(out)                     :: eval(:)
-    real(c_double), intent(inout)                   :: evec(:,:)
-    procedure(primme_global_sum_real), optional     :: GlobalSumReal
-    integer(c_int), optional, intent(in)            :: method
-    real(c_double), optional, intent(in)            :: tol
-    integer(c_int64_t), optional, intent(in)        :: Nitermax,Nblock,initSize
-    integer(c_int), optional, intent(out)           :: iexit
-    integer(c_int64_t), optional, intent(out)       :: NumOp,Niter,Nconv
-    real(c_double), optional, intent(out)           :: rnorm(:)
-    procedure(primme_preconditioner_d), optional     :: Preconditioner
-    integer(c_int64_t), optional, intent(out)       :: NumPrec
-    real(c_double), optional, intent(out)           :: TimePrec
-    integer(c_int64_t), optional, intent(out)       :: NumMatVecCalls
-    integer(c_int64_t), optional, intent(in)        :: MaxBlockSize
+    integer, intent(in)                             :: MpiComm  !MPI communicator
+    procedure(primme_matvec_d), pointer, intent(in) :: MatVec  !matrix-vector callback, vout=H*vin on one vector, local chunk if
+    ! MPI (see primme_matvec_d), procedure pointer
+    real(c_double), intent(out)                     :: eval(:)  !lowest eigenvalues in ascending order: [Neigen=size(eval)]
+    real(c_double), intent(inout)                   :: evec(:,:)  !eigenvectors, evec(:,j) for eval(j): [Ns,>=Neigen], Ns local
+    ! chunk if MPI; first initSize columns are the initial guesses on input
+    procedure(primme_global_sum_real), optional     :: GlobalSumReal  !global sum callback (see primme_global_sum_real)
+    ! (default: MPI_Allreduce on MpiComm)
+    integer(c_int), optional, intent(in)            :: method  !PRIMME method: PRIMME_DYNAMIC (default), PRIMME_DEFAULT_MIN_TIME
+    ! or PRIMME_DEFAULT_MIN_MATVECS
+    real(c_double), optional, intent(in)            :: tol  !convergence tolerance on the residual norms, PRIMME_eps (default:
+    ! PRIMME default)
+    integer(c_int64_t), optional, intent(in)        :: Nitermax  !maximum number of outer iterations (default: PRIMME default)
+    integer(c_int64_t), optional, intent(in)        :: Nblock  !maximum size of the PRIMME basis, PRIMME_maxBasisSize (default:
+    ! PRIMME default)
+    integer(c_int64_t), optional, intent(in)        :: initSize  !number of initial guess vectors stored in the first columns of
+    ! evec (default 0)
+    integer(c_int), optional, intent(out)           :: iexit  !PRIMME exit status (0: success)
+    integer(c_int64_t), optional, intent(out)       :: NumOp  !number of matrix-vector products done by PRIMME
+    integer(c_int64_t), optional, intent(out)       :: Niter  !number of outer iterations
+    integer(c_int64_t), optional, intent(out)       :: Nconv  !number of converged eigenpairs
+    real(c_double), optional, intent(out)           :: rnorm(:)  !residual norms of the eigenpairs: at least [Neigen] elements
+    procedure(primme_preconditioner_d), optional     :: Preconditioner  !preconditioner callback, vout~(H-shift)^-1*vin on one
+    ! vector (see primme_preconditioner_d) (default: none)
+    integer(c_int64_t), optional, intent(out)       :: NumPrec  !number of preconditioner applications
+    real(c_double), optional, intent(out)           :: TimePrec  !time spent in the preconditioner, in seconds
+    integer(c_int64_t), optional, intent(out)       :: NumMatVecCalls  !number of calls to the MatVec callback (one per vector)
+    integer(c_int64_t), optional, intent(in)        :: MaxBlockSize  !maximum number of vectors sent to the callback at once,
+    ! PRIMME_maxBlockSize (default: PRIMME default)
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
     integer(c_int)                                  :: status,mpierr,chosen_method
@@ -121,22 +134,35 @@
   ! MPI real symmetric MatMat eigensolver. MatMat receives local vector
   ! segments as columns; eigenvalues are replicated and evec is row-local.
   subroutine sp_eigh_primme_block_mpi_d(MpiComm,eval,evec,MatMat,GlobalSumReal,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
-    integer, intent(in)                             :: MpiComm
-    procedure(primme_matmat_d), pointer, intent(in) :: MatMat
-    real(c_double), intent(out)                     :: eval(:)
-    real(c_double), intent(inout)                   :: evec(:,:)
-    procedure(primme_global_sum_real), optional     :: GlobalSumReal
-    integer(c_int), optional, intent(in)            :: method
-    real(c_double), optional, intent(in)            :: tol
-    integer(c_int64_t), optional, intent(in)        :: Nitermax,Nblock,initSize
-    integer(c_int), optional, intent(out)           :: iexit
-    integer(c_int64_t), optional, intent(out)       :: NumOp,Niter,Nconv
-    real(c_double), optional, intent(out)           :: rnorm(:)
-    procedure(primme_preconditioner_d), optional     :: Preconditioner
-    integer(c_int64_t), optional, intent(out)       :: NumPrec
-    real(c_double), optional, intent(out)           :: TimePrec
-    integer(c_int64_t), optional, intent(out)       :: NumMatVecCalls
-    integer(c_int64_t), optional, intent(in)        :: MaxBlockSize
+    integer, intent(in)                             :: MpiComm  !MPI communicator
+    procedure(primme_matmat_d), pointer, intent(in) :: MatMat  !block matrix-vector callback, vout=H*vin on the columns of a
+    ! matrix, local rows if MPI (see primme_matmat_d), procedure pointer
+    real(c_double), intent(out)                     :: eval(:)  !lowest eigenvalues in ascending order: [Neigen=size(eval)]
+    real(c_double), intent(inout)                   :: evec(:,:)  !eigenvectors, evec(:,j) for eval(j): [Ns,>=Neigen], Ns local
+    ! chunk if MPI; first initSize columns are the initial guesses on input
+    procedure(primme_global_sum_real), optional     :: GlobalSumReal  !global sum callback (see primme_global_sum_real)
+    ! (default: MPI_Allreduce on MpiComm)
+    integer(c_int), optional, intent(in)            :: method  !PRIMME method: PRIMME_DYNAMIC (default), PRIMME_DEFAULT_MIN_TIME
+    ! or PRIMME_DEFAULT_MIN_MATVECS
+    real(c_double), optional, intent(in)            :: tol  !convergence tolerance on the residual norms, PRIMME_eps (default:
+    ! PRIMME default)
+    integer(c_int64_t), optional, intent(in)        :: Nitermax  !maximum number of outer iterations (default: PRIMME default)
+    integer(c_int64_t), optional, intent(in)        :: Nblock  !maximum size of the PRIMME basis, PRIMME_maxBasisSize (default:
+    ! PRIMME default)
+    integer(c_int64_t), optional, intent(in)        :: initSize  !number of initial guess vectors stored in the first columns of
+    ! evec (default 0)
+    integer(c_int), optional, intent(out)           :: iexit  !PRIMME exit status (0: success)
+    integer(c_int64_t), optional, intent(out)       :: NumOp  !number of matrix-vector products done by PRIMME
+    integer(c_int64_t), optional, intent(out)       :: Niter  !number of outer iterations
+    integer(c_int64_t), optional, intent(out)       :: Nconv  !number of converged eigenpairs
+    real(c_double), optional, intent(out)           :: rnorm(:)  !residual norms of the eigenpairs: at least [Neigen] elements
+    procedure(primme_preconditioner_d), optional     :: Preconditioner  !preconditioner callback, vout~(H-shift)^-1*vin on one
+    ! vector (see primme_preconditioner_d) (default: none)
+    integer(c_int64_t), optional, intent(out)       :: NumPrec  !number of preconditioner applications
+    real(c_double), optional, intent(out)           :: TimePrec  !time spent in the preconditioner, in seconds
+    integer(c_int64_t), optional, intent(out)       :: NumMatVecCalls  !number of calls to the MatMat callback (one per block)
+    integer(c_int64_t), optional, intent(in)        :: MaxBlockSize  !maximum number of vectors sent to the callback at once,
+    ! PRIMME_maxBlockSize (default: PRIMME default)
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
     integer(c_int)                                  :: status,mpierr,chosen_method
