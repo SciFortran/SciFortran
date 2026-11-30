@@ -6,8 +6,8 @@
      write(*,'(a,i6)') '  Number of Ritz values requested is:         ', nev
      write(*,'(a,i6)') '  Number of Arnoldi vectors generated is:     ', ncv
      write(*,'(a)')    '  Portion of the spectrum:                        '//trim(which_)
-     write(*,'(a,i6)') '  Number of converged Ritz values is:         ', nconv
+     write(*,'(a,i6)') '  Number of converged Ritz values is:         ', nconv_
      write(*,'(a,i6)') '  Number of Implicit Arnoldi iterations is:   ', iparam(3)
      write(*,'(a,i6)') '  Number of OP*x is:                          ', iparam(9)
-     write(*,'(a,ES14.6)') '  The convergence criterion is:           ', tol
+     write(*,'(a,ES14.6)') '  The convergence criterion is:           ', tol_
   end if

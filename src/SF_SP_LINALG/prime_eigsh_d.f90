@@ -1,7 +1,7 @@
   ! Serial real symmetric eigensolver. MatVec applies H to one vector.
   ! Eigenvectors are returned as columns of evec; optional solver settings
   ! retain PRIMME defaults when omitted. Preconditioner is applied per vector.
-  subroutine sp_eigh_primme_d(MatVec,eval,evec,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
+  subroutine sp_eigh_primme_d(MatVec,eval,evec,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize,which,sigma)
     procedure(primme_matvec_d), pointer, intent(in) :: MatVec  !matrix-vector callback, vout=H*vin on one vector, local chunk if
     ! MPI (see primme_matvec_d), procedure pointer
     real(c_double), intent(out)                     :: eval(:)  !lowest eigenvalues in ascending order: [Neigen=size(eval)]
@@ -28,8 +28,11 @@
     real(c_double), optional, intent(out)           :: TimePrec  !time spent in the preconditioner, in seconds
     integer(c_int64_t), optional, intent(in)        :: MaxBlockSize  !maximum number of vectors sent to the callback at once,
     ! PRIMME_maxBlockSize (default: PRIMME default)
+    character(len=*), optional, intent(in)          :: which
+    real(c_double), optional, intent(in)            :: sigma
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
+    real(c_double), target                          :: target_shifts(1)
     integer(c_int)                                  :: status,solve_status,chosen_method
     integer(c_int64_t)                              :: n,nconv_local,nmat,niter_,ninit,nprec
     real(c_double)                                  :: tprec
@@ -61,7 +64,7 @@
     !Set PRIMME internal parameters
     call primme_set(params,PRIMME_n,n,'PRIMME_n')
     call primme_set(params,PRIMME_numEvals,int(size(eval),c_int64_t),'PRIMME_numEvals')
-    call primme_set(params,PRIMME_target,primme_smallest,'PRIMME_target')
+    call primme_set_target(params,which,sigma,target_shifts)
     call primme_set(params,PRIMME_initSize,ninit,'PRIMME_initSize')
     if(present(Nitermax))call primme_set(params,PRIMME_maxOuterIterations,Nitermax,'PRIMME_maxOuterIterations')
     if(present(Nblock))call primme_set(params,PRIMME_maxBasisSize,Nblock,'PRIMME_maxBasisSize')
@@ -118,7 +121,7 @@
 
   ! Serial real symmetric eigensolver with a MatMat callback. MatMat receives
   ! all local vectors in a PRIMME callback as columns of one matrix.
-  subroutine sp_eigh_primme_block_d(eval,evec,MatMat,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
+  subroutine sp_eigh_primme_block_d(eval,evec,MatMat,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize,which,sigma)
     procedure(primme_matmat_d), pointer, intent(in) :: MatMat  !block matrix-vector callback, vout=H*vin on the columns of a
     ! matrix, local rows if MPI (see primme_matmat_d), procedure pointer
     real(c_double), intent(out)                     :: eval(:)  !lowest eigenvalues in ascending order: [Neigen=size(eval)]
@@ -145,8 +148,11 @@
     real(c_double), optional, intent(out)           :: TimePrec  !time spent in the preconditioner, in seconds
     integer(c_int64_t), optional, intent(in)        :: MaxBlockSize  !maximum number of vectors sent to the callback at once,
     ! PRIMME_maxBlockSize (default: PRIMME default)
+    character(len=*), optional, intent(in)          :: which
+    real(c_double), optional, intent(in)            :: sigma
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
+    real(c_double), target                          :: target_shifts(1)
     integer(c_int)                                  :: status,solve_status,chosen_method
     integer(c_int64_t)                              :: n,nconv_local,nmat,niter_,ninit,nprec
     real(c_double)                                  :: tprec
@@ -178,7 +184,7 @@
     !Set PRIMME internal parameters
     call primme_set(params,PRIMME_n,n,'PRIMME_n')
     call primme_set(params,PRIMME_numEvals,int(size(eval),c_int64_t),'PRIMME_numEvals')
-    call primme_set(params,PRIMME_target,primme_smallest,'PRIMME_target')
+    call primme_set_target(params,which,sigma,target_shifts)
     call primme_set(params,PRIMME_initSize,ninit,'PRIMME_initSize')
     if(present(Nitermax))call primme_set(params,PRIMME_maxOuterIterations,Nitermax,'PRIMME_maxOuterIterations')
     if(present(Nblock))call primme_set(params,PRIMME_maxBasisSize,Nblock,'PRIMME_maxBasisSize')

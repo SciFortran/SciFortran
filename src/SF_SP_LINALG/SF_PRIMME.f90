@@ -14,6 +14,7 @@ module SF_PRIMME
   !   call primme_eigsh(MatVec, eval, evec)
   !
   USE ISO_C_BINDING, only: c_ptr,c_int,c_int64_t,c_double,c_funloc,c_f_pointer,c_associated,c_null_ptr
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
 #ifdef _MPI
   use MPI
 #endif
@@ -162,12 +163,32 @@ module SF_PRIMME
     !(:f:func_inline:`sp_eigh_primme_d`, :f:func_inline:`sp_eigh_primme_block_d`) or complex hermitian
     !(:f:func_inline:`sp_eigh_primme_z`, :f:func_inline:`sp_eigh_primme_block_z`) matrix :math:`H`, which is defined only through
     !its action on vectors, given by a user callback. It uses the PRIMME library (:code:`dprimme` for real and :code:`zprimme` for
-    !complex matrices), selecting the smallest algebraic eigenvalues.
+    !complex matrices). By default it selects the Neigen smallest algebraic
+    !eigenvalues.
     !
-    !The eigenvalues are returned in :f:var:`eval` in ascending order, and the eigenvectors in the columns of :f:var:`evec`, which
+    !The eigenvalues are returned in :f:var:`eval` in the order selected by
+    !:f:var:`which` and :f:var:`sigma` (ascending for the default SA), and
+    !the eigenvectors in the columns of :f:var:`evec`, which
     !has shape :code:`[Ns,>=Neigen]`, :code:`evec(:,j)` being associated to :code:`eval(j)`; only the first :code:`Neigen` columns
     !are used. The eigenvalues are real also for complex hermitian matrices. The first :f:var:`initSize` columns of :f:var:`evec`
     !on input are used as initial guesses.
+    !
+    !The optional arguments :f:var:`which` and :f:var:`sigma` are appended
+    !to every implementation, preserving existing positional calls.
+    !:f:var:`which` defaults to :code:`'SA'` and accepts :code:`'SA'`,
+    !:code:`'LA'`, :code:`'SM'`, or :code:`'LM'`; :code:`'BE'` is not
+    !supported. Without :f:var:`sigma`, SM and LM select the smallest and
+    !largest magnitudes about zero. A finite :f:var:`sigma` defaults
+    !:f:var:`which` to LM and selects eigenvalues closest to that shift. If
+    !both arguments are present, :f:var:`which` must be LM. PRIMME returns
+    !pairs in target order.
+    !
+    !A target shift does not request shift-invert: MatVec and MatMat still
+    !apply :math:`H`, without applying an inverse of :math:`H-sigma I`. An
+    !optional preconditioner acts on correction vectors and may improve
+    !convergence, but it need not be an exact inverse. Requesting a fixed
+    !number of pairs near :f:var:`sigma` does not guarantee that every
+    !eigenvalue in an energy interval has been returned.
     !
     !The matrix is applied in one of two ways, which also fix the form of the call:
     !
@@ -423,6 +444,70 @@ contains
     integer(c_int)            :: status
     status=primme_set_member(params,label,value); call check(status,name)
   end subroutine primme_set_double
+
+  subroutine primme_set_target(params,which,sigma,target_shifts)
+    type(c_ptr), intent(in)                    :: params
+    character(len=*), optional, intent(in)     :: which
+    real(c_double), optional, intent(in)       :: sigma
+    real(c_double), target, intent(out)        :: target_shifts(1)
+    character(len=2)                           :: selected
+    integer(c_int64_t)                         :: target
+    integer(c_int)                             :: status
+    integer                                    :: i
+    logical                                    :: use_target_shift
+    !
+    !Select PRIMME's target. A supplied sigma defaults which to LM and
+    !means nearest to sigma; otherwise LM and SM are relative to zero.
+    selected='SA'
+    if(present(sigma)) selected='LM'
+    if(present(which))then
+      if(len_trim(which)/=2) &
+        error stop 'primme_eigsh: which must be SA, LA, SM, or LM'
+      selected=which
+    endif
+    do i=1,len(selected)
+      if(selected(i:i)>='a' .and. selected(i:i)<='z') &
+        selected(i:i)=achar(iachar(selected(i:i))-iachar('a')+iachar('A'))
+    enddo
+    if(present(sigma))then
+      if(.not.ieee_is_finite(sigma)) &
+        error stop 'primme_eigsh: sigma must be finite'
+      if(selected/='LM') &
+        error stop 'primme_eigsh: sigma requires which=LM'
+    endif
+    !
+    use_target_shift=.false.
+    select case(selected)
+    case('SA')
+      target=primme_smallest
+    case('LA')
+      target=primme_largest
+    case('SM')
+      target=primme_closest_abs
+      target_shifts(1)=0.0_c_double
+      use_target_shift=.true.
+    case('LM')
+      if(present(sigma))then
+        target=primme_closest_abs
+        target_shifts(1)=sigma
+      else
+        target=primme_largest_abs
+        target_shifts(1)=0.0_c_double
+      endif
+      use_target_shift=.true.
+    case default
+      error stop 'primme_eigsh: which must be SA, LA, SM, or LM'
+    end select
+    !
+    call primme_set(params,PRIMME_target,target,'PRIMME_target')
+    if(use_target_shift)then
+      call primme_set(params,PRIMME_numTargetShifts,1_c_int64_t, &
+           'PRIMME_numTargetShifts')
+      status=primme_set_member_doubles(params,PRIMME_targetShifts, &
+           target_shifts)
+      call check(status,'PRIMME_targetShifts')
+    endif
+  end subroutine primme_set_target
 
   subroutine primme_collect_stats(params,nconv_local,nmat,niter,nprec,tprec)
     type(c_ptr),intent(in)         :: params
