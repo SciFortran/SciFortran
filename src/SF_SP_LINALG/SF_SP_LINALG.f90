@@ -3,6 +3,7 @@ module SF_SP_LINALG
   USE SF_MISC,   only: assert_shape
   USE SF_RANDOM, only: mt_random
   USE SF_LINALG, only: eye,eigh
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   !
   USE SF_PRIMME
 #ifdef _MPI
@@ -14,26 +15,75 @@ module SF_SP_LINALG
 #endif
   private
 
+  !ARPACK operators act on local vector segments. OPinv uses the same
+  !interface and applies the user-provided shifted inverse.
+  abstract interface
+    subroutine arpack_operator_d(Nloc,vin,vout)
+      integer, intent(in)  :: Nloc
+      real(8), intent(in)  :: vin(Nloc)
+      real(8), intent(out) :: vout(Nloc)
+    end subroutine arpack_operator_d
+    !
+    subroutine arpack_operator_z(Nloc,vin,vout)
+      integer, intent(in)       :: Nloc
+      complex(8), intent(in)     :: vin(Nloc)
+      complex(8), intent(out)    :: vout(Nloc)
+    end subroutine arpack_operator_z
+  end interface
+
   interface eigsh
-    !This subroutine computes the lowest :code:`Neigen=size(eval)` eigenpairs of a large sparse real symmetric
-    !(:f:func_inline:`lanczos_arpack_d`) or complex hermitian (:f:func_inline:`lanczos_arpack_c`) matrix :math:`H`, which is
-    !defined only through its action on a vector, :code:`vout = H*vin`, by the user routine :f:var:`MatVec`. It uses the
-    !implicitly restarted Lanczos method of the ARPACK library, :code:`dsaupd` + :code:`dseupd` (real) and :code:`znaupd` +
-    !:code:`zneupd` (complex), selecting the smallest algebraic eigenvalues (smallest real part in the complex case).
+    !Compute k=size(eval) eigenpairs of a sparse real symmetric or
+    !complex Hermitian operator H, supplied through MatVec(Nloc,vin,vout).
+    !eval is an output vector of length k; evec is an output array with
+    !shape [Nloc,k], and column j corresponds to eval(j). Nloc is the
+    !full dimension in serial and the local vector length in PARPACK.
+    !Converged eigenpairs occupy 1:Nconv in ascending physical eigenvalue
+    !order; remaining eval and evec entries are zero. If Nconv is absent,
+    !the caller must use iexit and/or residual checks to detect partial
+    !convergence.
     !
-    !The eigenvalues are returned in :f:var:`eval` in ascending order, and the eigenvectors in the columns of :f:var:`evec`, which
-    !has shape :code:`[Ns,Neigen]`, :code:`evec(:,j)` being associated to :code:`eval(j)`. The eigenvalues are real also for
-    !complex hermitian matrices. The starting vector is :f:var:`v0` if present, otherwise a random vector (a constant one if
-    !:f:var:`vrandom` is false), and it is normalized. The optional arguments :f:var:`iexit`, :f:var:`NumOp` and :f:var:`Niter`
-    !return the ARPACK exit status, the number of matrix-vector products and the number of iterations. The program stops if
-    !:f:var:`bmat` is neither :code:`'I'` nor :code:`'G'`, or if the post-processing ARPACK routine returns an error code.
+    !Optional arguments retain the historical positional order and are
+    !appended after Niter. Nblock is NCV (default 10*k, raised when needed
+    !to at least k+2); Nitermax defaults to 512; tol defaults to zero,
+    !which asks ARPACK for its machine-precision criterion; bmat defaults
+    !to 'I' in the historical serial interface; v0 defaults to a random
+    !start of length Nloc, or a constant start when vrandom is false.
+    !iverbose defaults to false. which accepts SA, LA, SM, LM, or BE
+    !for real matrices;
+    !complex Hermitian SA/LA map to ARPACK SR/LR and BE is invalid. With
+    !no sigma, omitted which preserves the historical SA default.
     !
-    !The parallel versions :f:func_inline:`lanczos_parpack_d` and :f:func_inline:`lanczos_parpack_c` use PARPACK (:code:`pdsaupd`,
-    !:code:`pdseupd`, :code:`pznaupd`, :code:`pzneupd`) and are available only when compiling with :code:`_MPI`. They take the MPI
-    !communicator :f:var:`MpiComm` as first argument, and do not have the argument :f:var:`bmat`. The vectors are distributed over
-    !the processes in chunks: :f:var:`MatVec` acts on the local chunk of size :code:`nchunk`, :f:var:`v0` and :f:var:`evec` hold
-    !the local chunk, and the eigenvalues are the same on all the processes. Nothing is done if :f:var:`MpiComm` is
-    !:code:`MPI_COMM_NULL`.
+    !sigma and OPinv must be supplied together. sigma is a real target
+    !energy; OPinv(Nloc,vin,vout) must apply exactly the action of
+    !(H-sigma*I)^(-1). With sigma present, mode defaults to 'normal' and
+    !is the only supported mode. which then refers to transformed
+    !eigenvalues; omitted which defaults to LM, selecting the eigenvalues
+    !nearest sigma when the inverse is exact. A shift alone does not
+    !factor or solve H-sigma*I. The callback may use a sparse factorization
+    !or an iterative linear solve; an arbitrary preconditioner is not a
+    !substitute for OPinv. Iterative solves must be accurate enough for the
+    !requested Ritz residuals. sigma must not make H-sigma*I singular. This
+    !extension supports standard problems only. The request is for k
+    !pairs, not for a complete energy interval: Nconv counts converged
+    !requested pairs, but does not certify that every level in
+    !|E-sigma|<=Delta has been returned. Completeness needs an independent
+    !interval count or a validated spectral-boundary check.
+    !
+    !Nconv reports the converged count. Optional rnorm must have length
+    !at least k and returns absolute standard-problem residual norms
+    !||H*u-lambda*u|| in 1:Nconv; its tail is -1. This costs one extra
+    !MatVec per converged pair. OrthErr returns ||U^H U-I||_F. NumOp
+    !counts ARPACK applications of MatVec (regular mode) or OPinv
+    !(shift-invert), excluding diagnostic MatVec calls. Niter and iexit
+    !return ARPACK's iteration count and status. Invalid dimensions,
+    !nonpositive iteration limits, negative tolerance, unsupported mode,
+    !invalid which, and unmatched sigma/OPinv are errors.
+    !
+    !PARPACK takes MpiComm first. MatVec and OPinv receive local vector
+    !segments; eval, Nconv, rnorm, OrthErr, NumOp, Niter and iexit are
+    !replicated. Ranks must pass the same solver options and optional
+    !diagnostics/start-vector presence. Collective callbacks are invoked
+    !on every rank. MPI_COMM_NULL is a no-op.
     module procedure :: lanczos_arpack_d
     module procedure :: lanczos_arpack_c
 #ifdef _MPI
@@ -150,6 +200,7 @@ module SF_SP_LINALG
   !                                      PUBLIC
   !****************************************************************************************
   public :: eigsh    
+  public :: arpack_operator_d,arpack_operator_z
   public :: primme_eigsh
   !
   public :: sp_eigh
@@ -178,10 +229,193 @@ module SF_SP_LINALG
 
 contains
 
+  !Map SciPy eigsh spellings to the ARPACK real/complex conventions.
+  subroutine arpack_map_which(selection,complex_problem,which,status)
+    character(len=*), intent(in)  :: selection
+    logical, intent(in)           :: complex_problem
+    character(len=2), intent(out) :: which
+    integer, intent(out)          :: status
+    character(len=2)              :: selection_
+    integer                       :: i,code
+    !
+    which ='  '
+    status=1
+    if(len_trim(selection)/=2)return
+    selection_='  '
+    do i=1,min(2,len_trim(selection))
+      code=iachar(selection(i:i))
+      if(code>=iachar('a').and.code<=iachar('z'))code=code-32
+      selection_(i:i)=achar(code)
+    enddo
+    status=0
+    select case(selection_)
+    case('SA')
+      which='SA' ; if(complex_problem)which='SR'
+    case('LA')
+      which='LA' ; if(complex_problem)which='LR'
+    case('SM','LM')
+      which=selection_
+    case('BE')
+      if(complex_problem)then
+        status=1
+        which='  '
+      else
+        which='BE'
+      endif
+    case default
+      status=1
+      which='  '
+    end select
+  end subroutine arpack_map_which
+
+  !Sort converged eigenpairs by their physical eigenvalue.
+  subroutine arpack_sort_d(eval,evec,nconv)
+    real(8), intent(inout) :: eval(:),evec(:,:)
+    integer, intent(in)    :: nconv
+    real(8), allocatable   :: vector(:)
+    real(8)                :: value
+    integer                :: i,j
+    !
+    if(nconv<2)return
+    allocate(vector(size(evec,1)))
+    do j=2,nconv
+      value=eval(j)
+      vector=evec(:,j)
+      i=j-1
+      do while(i>=1)
+        if(eval(i)<=value)exit
+        eval(i+1)=eval(i)
+        evec(:,i+1)=evec(:,i)
+        i=i-1
+      enddo
+      eval(i+1)=value
+      evec(:,i+1)=vector
+    enddo
+  end subroutine arpack_sort_d
+
+  subroutine arpack_sort_z(eval,evec,nconv)
+    real(8), intent(inout)    :: eval(:)
+    complex(8), intent(inout) :: evec(:,:)
+    integer, intent(in)       :: nconv
+    complex(8), allocatable   :: vector(:)
+    real(8)                   :: value
+    integer                   :: i,j
+    !
+    if(nconv<2)return
+    allocate(vector(size(evec,1)))
+    do j=2,nconv
+      value=eval(j)
+      vector=evec(:,j)
+      i=j-1
+      do while(i>=1)
+        if(eval(i)<=value)exit
+        eval(i+1)=eval(i)
+        evec(:,i+1)=evec(:,i)
+        i=i-1
+      enddo
+      eval(i+1)=value
+      evec(:,i+1)=vector
+    enddo
+  end subroutine arpack_sort_z
+
+  !Return optional physical residuals and orthogonality diagnostics.
+  subroutine arpack_diagnostics_d(MatVec,eval,evec,nconv,rnorm,OrthErr,MpiComm)
+    procedure(arpack_operator_d)              :: MatVec
+    real(8), intent(in)                       :: eval(:),evec(:,:)
+    integer, intent(in)                       :: nconv
+    real(8), optional, intent(out)            :: rnorm(:),OrthErr
+    integer, optional, intent(in)             :: MpiComm
+    real(8), allocatable                      :: residual(:),gram_local(:,:),gram(:,:)
+    real(8)                                   :: norm_local,norm_global
+    integer                                   :: i,j
+    !
+    if(present(rnorm))then
+      rnorm=-1d0
+      allocate(residual(size(evec,1)))
+      do j=1,nconv
+        call MatVec(size(evec,1),evec(:,j),residual)
+        residual   =residual-eval(j)*evec(:,j)
+        norm_local =dot_product(residual,residual)
+        norm_global=norm_local
+#ifdef _MPI
+        if(present(MpiComm))call AllReduce_MPI(MpiComm,norm_local,norm_global)
+#endif
+        rnorm(j)=sqrt(max(0d0,norm_global))
+      enddo
+    endif
+    !
+    if(present(OrthErr))then
+      OrthErr=0d0
+      if(nconv>0)then
+        allocate(gram_local(nconv,nconv),gram(nconv,nconv))
+        do j=1,nconv
+          do i=1,nconv
+            gram_local(i,j)=dot_product(evec(:,i),evec(:,j))
+          enddo
+        enddo
+        gram=gram_local
+#ifdef _MPI
+        if(present(MpiComm))call AllReduce_MPI(MpiComm,gram_local,gram)
+#endif
+        do j=1,nconv
+          gram(j,j)=gram(j,j)-1d0
+        enddo
+        OrthErr=sqrt(sum(gram**2))
+      endif
+    endif
+  end subroutine arpack_diagnostics_d
+
+  subroutine arpack_diagnostics_z(MatVec,eval,evec,nconv,rnorm,OrthErr,MpiComm)
+    procedure(arpack_operator_z)             :: MatVec
+    real(8), intent(in)                       :: eval(:)
+    complex(8), intent(in)                    :: evec(:,:)
+    integer, intent(in)                       :: nconv
+    real(8), optional, intent(out)            :: rnorm(:),OrthErr
+    integer, optional, intent(in)             :: MpiComm
+    complex(8), allocatable                   :: residual(:),gram_local(:,:),gram(:,:)
+    real(8)                                   :: norm_local,norm_global
+    integer                                   :: i,j
+    !
+    if(present(rnorm))then
+      rnorm=-1d0
+      allocate(residual(size(evec,1)))
+      do j=1,nconv
+        call MatVec(size(evec,1),evec(:,j),residual)
+        residual   =residual-eval(j)*evec(:,j)
+        norm_local =real(dot_product(residual,residual),8)
+        norm_global=norm_local
+#ifdef _MPI
+        if(present(MpiComm))call AllReduce_MPI(MpiComm,norm_local,norm_global)
+#endif
+        rnorm(j)=sqrt(max(0d0,norm_global))
+      enddo
+    endif
+    !
+    if(present(OrthErr))then
+      OrthErr=0d0
+      if(nconv>0)then
+        allocate(gram_local(nconv,nconv),gram(nconv,nconv))
+        do j=1,nconv
+          do i=1,nconv
+            gram_local(i,j)=dot_product(evec(:,i),evec(:,j))
+          enddo
+        enddo
+        gram=gram_local
+#ifdef _MPI
+        if(present(MpiComm))call AllReduce_MPI(MpiComm,gram_local,gram)
+#endif
+        do j=1,nconv
+          gram(j,j)=gram(j,j)-1d0
+        enddo
+        OrthErr=sqrt(sum(abs(gram)**2))
+      endif
+    endif
+  end subroutine arpack_diagnostics_z
+
 
   !##################################################################
-  ! ARPACK METHOD for LOWEST part of the spectrum of a of a SPARSE
-  !   MATRIX (defined via H*v)
+  ! ARPACK METHOD for selected parts of a SPARSE MATRIX spectrum
+  !   (defined via H*v, with optional user-provided OPinv)
   ! - DBLE and CMPLX versions included
   ! - SERIAL and PARALLEL-MPI versions included
   !        [COMM    MPI  Communicator for the processor grid.  (INPUT)]
