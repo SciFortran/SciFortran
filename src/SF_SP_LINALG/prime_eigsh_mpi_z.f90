@@ -1,7 +1,7 @@
   ! MPI complex Hermitian eigensolver. MatVec receives the local vector
   ! segment; eval is replicated and evec stores local rows. GlobalSumReal
   ! defaults to the module MPI reduction.
-  subroutine sp_eigh_primme_mpi_z(MpiComm,MatVec,eval,evec,GlobalSumReal,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
+  subroutine sp_eigh_primme_mpi_z(MpiComm,MatVec,eval,evec,GlobalSumReal,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize,which,sigma)
     integer, intent(in)                             :: MpiComm
     procedure(primme_matvec_z), pointer, intent(in) :: MatVec
     real(c_double), intent(out)                     :: eval(:)
@@ -17,8 +17,11 @@
     integer(c_int64_t), optional, intent(out)       :: NumPrec,NumMatVecCalls
     real(c_double), optional, intent(out)           :: TimePrec
     integer(c_int64_t), optional, intent(in)        :: MaxBlockSize
+    character(len=*), optional, intent(in)          :: which
+    real(c_double), optional, intent(in)            :: sigma
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
+    real(c_double), target                          :: target_shifts(1)
     integer(c_int)                                  :: status,mpierr,chosen_method
     integer(c_int64_t)                              :: n,nlocal,nconv_local,nmat,niter_,ninit,nprocs,rank,nprec
     real(c_double)                                  :: tprec
@@ -57,7 +60,7 @@
     call primme_set(params,PRIMME_numProcs,nprocs,'PRIMME_numProcs')
     call primme_set(params,PRIMME_procID,rank,'PRIMME_procID')
     call primme_set(params,PRIMME_numEvals,int(size(eval),c_int64_t),'PRIMME_numEvals')
-    call primme_set(params,PRIMME_target,primme_smallest,'PRIMME_target')
+    call primme_set_target(params,which,sigma,target_shifts)
     call primme_set(params,PRIMME_initSize,ninit,'PRIMME_initSize')
     if(present(Nitermax)) call primme_set(params,PRIMME_maxOuterIterations,Nitermax,'PRIMME_maxOuterIterations')
     if(present(Nblock))   call primme_set(params,PRIMME_maxBasisSize,Nblock,'PRIMME_maxBasisSize')
@@ -117,7 +120,7 @@
 
   ! MPI complex Hermitian MatMat eigensolver. MatMat receives local vector
   ! segments as columns; eigenvalues are replicated and evec is row-local.
-  subroutine sp_eigh_primme_block_mpi_z(MpiComm,eval,evec,MatMat,GlobalSumReal,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
+  subroutine sp_eigh_primme_block_mpi_z(MpiComm,eval,evec,MatMat,GlobalSumReal,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize,which,sigma)
     integer, intent(in)                             :: MpiComm
     procedure(primme_matmat_z), pointer, intent(in) :: MatMat
     real(c_double), intent(out)                     :: eval(:)
@@ -133,8 +136,11 @@
     integer(c_int64_t), optional, intent(out)       :: NumPrec,NumMatVecCalls
     real(c_double), optional, intent(out)           :: TimePrec
     integer(c_int64_t), optional, intent(in)        :: MaxBlockSize
+    character(len=*), optional, intent(in)          :: which
+    real(c_double), optional, intent(in)            :: sigma
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
+    real(c_double), target                          :: target_shifts(1)
     integer(c_int)                                  :: status,mpierr,chosen_method
     integer(c_int64_t)                              :: n,nlocal,nconv_local,nmat,niter_,ninit,nprocs,rank,nprec
     real(c_double)                                  :: tprec
@@ -173,7 +179,7 @@
     call primme_set(params,PRIMME_numProcs,nprocs,'PRIMME_numProcs')
     call primme_set(params,PRIMME_procID,rank,'PRIMME_procID')
     call primme_set(params,PRIMME_numEvals,int(size(eval),c_int64_t),'PRIMME_numEvals')
-    call primme_set(params,PRIMME_target,primme_smallest,'PRIMME_target')
+    call primme_set_target(params,which,sigma,target_shifts)
     call primme_set(params,PRIMME_initSize,ninit,'PRIMME_initSize')
     if(present(Nitermax)) call primme_set(params,PRIMME_maxOuterIterations,Nitermax,'PRIMME_maxOuterIterations')
     if(present(Nblock))   call primme_set(params,PRIMME_maxBasisSize,Nblock,'PRIMME_maxBasisSize')

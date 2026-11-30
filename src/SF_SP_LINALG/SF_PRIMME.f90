@@ -1,5 +1,6 @@
 module SF_PRIMME
   USE ISO_C_BINDING, only: c_ptr,c_int,c_int64_t,c_double,c_funloc,c_f_pointer,c_associated,c_null_ptr
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
 #ifdef _MPI
   use MPI
 #endif
@@ -95,6 +96,38 @@ module SF_PRIMME
   !
   !Public interfaces
   interface primme_eigsh
+    !Compute k=size(eval) eigenpairs of a real symmetric or complex
+    !Hermitian operator. MatVec acts on one vector; MatMat acts on a
+    !multivector whose vectors are columns. eval has length k and evec
+    !has at least k columns; its first initSize columns may hold initial
+    !vectors. In serial Nloc is the full dimension. In MPI callbacks
+    !receive local vector segments, evec stores local rows, and eval and
+    !scalar diagnostics are replicated.
+    !
+    !method defaults to PRIMME_DYNAMIC and initSize to zero. Omitted tol,
+    !Nitermax, Nblock, and MaxBlockSize keep the PRIMME defaults.
+    !Preconditioner is disabled unless supplied. In MPI,
+    !GlobalSumReal defaults to the module's MPI reduction. Invalid evec
+    !dimensions, initSize, which, or sigma are errors.
+    !
+    !Optional which and sigma are appended to every implementation,
+    !preserving existing positional calls. The default is which='SA',
+    !the k algebraically smallest eigenvalues. which accepts SA, LA, SM,
+    !or LM; BE is unsupported. Without sigma, SM and LM select the
+    !smallest and largest magnitudes about zero. A finite sigma defaults
+    !which to LM and selects eigenvalues closest to sigma; if both are
+    !given, which must be LM. PRIMME returns pairs in target order.
+    !
+    !This PRIMME sigma is a target shift, not shift-invert: MatVec/MatMat
+    !continues to apply H and no (H-sigma*I)^(-1) action is requested.
+    !An optional Preconditioner receives a correction vector and its
+    !Ritz shift; it can improve convergence but need not be an exact
+    !inverse. A fixed k does not certify that every eigenvalue in an
+    !energy interval has been returned. Nconv counts converged pairs;
+    !rnorm must have length at least k and returns their residual norms.
+    !iexit is the PRIMME status; Niter and NumOp are iteration and
+    !matrix-callback counts. NumPrec, TimePrec, and NumMatVecCalls report
+    !preconditioner calls, time, and user MatVec/MatMat callback calls.
     module procedure sp_eigh_primme_d
     module procedure sp_eigh_primme_z
     module procedure sp_eigh_primme_block_d
@@ -108,6 +141,7 @@ module SF_PRIMME
   end interface primme_eigsh
   !
   interface sp_eigh_primme
+    !Alias for primme_eigsh with the same selection and callback contract.
     module procedure sp_eigh_primme_d
     module procedure sp_eigh_primme_z
     module procedure sp_eigh_primme_block_d
@@ -318,6 +352,68 @@ contains
     integer(c_int)            :: status
     status=primme_set_member(params,label,value); call check(status,name)
   end subroutine primme_set_double
+
+  subroutine primme_set_target(params,which,sigma,target_shifts)
+    type(c_ptr), intent(in)                    :: params
+    character(len=*), optional, intent(in)     :: which
+    real(c_double), optional, intent(in)       :: sigma
+    real(c_double), target, intent(out)        :: target_shifts(1)
+    character(len=2)                           :: selected
+    integer(c_int64_t)                         :: target
+    integer(c_int)                             :: status
+    integer                                    :: i
+    logical                                    :: use_target_shift
+    !
+    !Select PRIMME's target. A supplied sigma defaults which to LM and
+    !means nearest to sigma; otherwise LM/SM are relative to zero.
+    selected='SA'
+    if(present(sigma)) selected='LM'
+    if(present(which))then
+      if(len_trim(which)/=2) &
+        error stop 'primme_eigsh: which must be SA, LA, SM, or LM'
+      selected=which
+    endif
+    do i=1,len(selected)
+      if(selected(i:i)>='a' .and. selected(i:i)<='z') &
+        selected(i:i)=achar(iachar(selected(i:i))-iachar('a')+iachar('A'))
+    enddo
+    if(present(sigma))then
+      if(.not.ieee_is_finite(sigma))error stop 'primme_eigsh: sigma must be finite'
+      if(selected/='LM')error stop 'primme_eigsh: sigma requires which=LM'
+    endif
+    !
+    use_target_shift=.false.
+    select case(selected)
+    case('SA')
+      target=primme_smallest
+    case('LA')
+      target=primme_largest
+    case('SM')
+      target=primme_closest_abs
+      target_shifts(1)=0.0_c_double
+      use_target_shift=.true.
+    case('LM')
+      if(present(sigma))then
+        target=primme_closest_abs
+        target_shifts(1)=sigma
+      else
+        target=primme_largest_abs
+        target_shifts(1)=0.0_c_double
+      endif
+      use_target_shift=.true.
+    case default
+      error stop 'primme_eigsh: which must be SA, LA, SM, or LM'
+    end select
+    !
+    call primme_set(params,PRIMME_target,target,'PRIMME_target')
+    if(use_target_shift)then
+      call primme_set(params,PRIMME_numTargetShifts,1_c_int64_t, &
+           'PRIMME_numTargetShifts')
+      status=primme_set_member_doubles(params,PRIMME_targetShifts, &
+           target_shifts)
+      call check(status,'PRIMME_targetShifts')
+    endif
+  end subroutine primme_set_target
 
   subroutine primme_collect_stats(params,nconv_local,nmat,niter,nprec,tprec)
     type(c_ptr),intent(in)         :: params

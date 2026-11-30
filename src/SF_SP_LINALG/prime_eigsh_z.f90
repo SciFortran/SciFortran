@@ -1,7 +1,7 @@
   ! Serial complex Hermitian eigensolver. MatVec applies H to one vector.
   ! Eigenvectors are returned as columns of evec; optional solver settings
   ! retain PRIMME defaults when omitted. Preconditioner is applied per vector.
-  subroutine sp_eigh_primme_z(MatVec,eval,evec,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
+  subroutine sp_eigh_primme_z(MatVec,eval,evec,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize,which,sigma)
     procedure(primme_matvec_z), pointer, intent(in) :: MatVec
     real(c_double), intent(out)                     :: eval(:)
     complex(c_double), intent(inout)                :: evec(:,:)
@@ -15,8 +15,11 @@
     integer(c_int64_t), optional, intent(out)       :: NumPrec,NumMatVecCalls
     real(c_double), optional, intent(out)           :: TimePrec
     integer(c_int64_t), optional, intent(in)        :: MaxBlockSize
+    character(len=*), optional, intent(in)          :: which
+    real(c_double), optional, intent(in)            :: sigma
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
+    real(c_double), target                          :: target_shifts(1)
     integer(c_int)                                  :: status,chosen_method
     integer(c_int64_t)                              :: n,nconv_local,nmat,niter_,ninit,nprec
     real(c_double)                                  :: tprec
@@ -44,7 +47,7 @@
     !Set PRIMME internal parameters
     call primme_set(params,PRIMME_n,n,'PRIMME_n')
     call primme_set(params,PRIMME_numEvals,int(size(eval),c_int64_t),'PRIMME_numEvals')
-    call primme_set(params,PRIMME_target,primme_smallest,'PRIMME_target')
+    call primme_set_target(params,which,sigma,target_shifts)
     call primme_set(params,PRIMME_initSize,ninit,'PRIMME_initSize')
     if(present(Nitermax)) call primme_set(params,PRIMME_maxOuterIterations,Nitermax,'PRIMME_maxOuterIterations')
     if(present(Nblock))   call primme_set(params,PRIMME_maxBasisSize,Nblock,'PRIMME_maxBasisSize')
@@ -99,7 +102,7 @@
 
   ! Serial complex Hermitian eigensolver with a MatMat callback. MatMat
   ! receives all local vectors in a PRIMME callback as matrix columns.
-  subroutine sp_eigh_primme_block_z(eval,evec,MatMat,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize)
+  subroutine sp_eigh_primme_block_z(eval,evec,MatMat,method,tol,Nitermax,Nblock,initSize,iexit,NumOp,Niter,Nconv,rnorm,Preconditioner,NumPrec,TimePrec,NumMatVecCalls,MaxBlockSize,which,sigma)
     procedure(primme_matmat_z), pointer, intent(in) :: MatMat
     real(c_double), intent(out)                     :: eval(:)
     complex(c_double), intent(inout)                :: evec(:,:)
@@ -113,8 +116,11 @@
     integer(c_int64_t), optional, intent(out)       :: NumPrec,NumMatVecCalls
     real(c_double), optional, intent(out)           :: TimePrec
     integer(c_int64_t), optional, intent(in)        :: MaxBlockSize
+    character(len=*), optional, intent(in)          :: which
+    real(c_double), optional, intent(in)            :: sigma
     type(c_ptr)                                     :: params
     real(c_double), allocatable                     :: rnorms(:)
+    real(c_double), target                          :: target_shifts(1)
     integer(c_int)                                  :: status,chosen_method
     integer(c_int64_t)                              :: n,nconv_local,nmat,niter_,ninit,nprec
     real(c_double)                                  :: tprec
@@ -142,7 +148,7 @@
     !Set PRIMME internal parameters
     call primme_set(params,PRIMME_n,n,'PRIMME_n')
     call primme_set(params,PRIMME_numEvals,int(size(eval),c_int64_t),'PRIMME_numEvals')
-    call primme_set(params,PRIMME_target,primme_smallest,'PRIMME_target')
+    call primme_set_target(params,which,sigma,target_shifts)
     call primme_set(params,PRIMME_initSize,ninit,'PRIMME_initSize')
     if(present(Nitermax)) call primme_set(params,PRIMME_maxOuterIterations,Nitermax,'PRIMME_maxOuterIterations')
     if(present(Nblock))   call primme_set(params,PRIMME_maxBasisSize,Nblock,'PRIMME_maxBasisSize')
