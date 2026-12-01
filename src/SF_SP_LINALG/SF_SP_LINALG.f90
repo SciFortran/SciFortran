@@ -55,7 +55,7 @@ module SF_SP_LINALG
     !
     !sigma and OPinv must be supplied together. sigma is a real target
     !energy; OPinv(Nloc,vin,vout) must apply exactly the action of
-    !(H-sigma*I)^(-1). With sigma present, mode defaults to 'normal' and
+    !:math:`(H-\sigma \mathbb{I})^{-1}`. With sigma present, mode defaults to 'normal' and
     !is the only supported mode. which then refers to transformed
     !eigenvalues; omitted which defaults to LM, selecting the eigenvalues
     !nearest sigma when the inverse is exact. A shift alone does not
@@ -66,13 +66,13 @@ module SF_SP_LINALG
     !extension supports standard problems only. The request is for k
     !pairs, not for a complete energy interval: Nconv counts converged
     !requested pairs, but does not certify that every level in
-    !|E-sigma|<=Delta has been returned. Completeness needs an independent
+    !:math:`|E-\sigma| \le \Delta` has been returned. Completeness needs an independent
     !interval count or a validated spectral-boundary check.
     !
     !Nconv reports the converged count. Optional rnorm must have length
     !at least k and returns absolute standard-problem residual norms
-    !||H*u-lambda*u|| in 1:Nconv; its tail is -1. This costs one extra
-    !MatVec per converged pair. OrthErr returns ||U^H U-I||_F. NumOp
+    !:math:`||H u-\lambda u||` in :code:`1:Nconv`; its tail is -1. This costs one extra
+    !MatVec per converged pair. OrthErr returns :math:`||U^H U-I||_{F}`. NumOp
     !counts ARPACK applications of MatVec (regular mode) or OPinv
     !(shift-invert), excluding diagnostic MatVec calls. Niter and iexit
     !return ARPACK's iteration count and status. Invalid dimensions,
