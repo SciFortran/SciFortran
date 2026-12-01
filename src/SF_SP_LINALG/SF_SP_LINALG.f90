@@ -19,15 +19,15 @@ module SF_SP_LINALG
   !interface and applies the user-provided shifted inverse.
   abstract interface
     subroutine arpack_operator_d(Nloc,vin,vout)
-      integer, intent(in)  :: Nloc
-      real(8), intent(in)  :: vin(Nloc)
-      real(8), intent(out) :: vout(Nloc)
+      integer  :: Nloc
+      real(8)  :: vin(Nloc)
+      real(8)  :: vout(Nloc)
     end subroutine arpack_operator_d
     !
     subroutine arpack_operator_z(Nloc,vin,vout)
-      integer, intent(in)       :: Nloc
-      complex(8), intent(in)     :: vin(Nloc)
-      complex(8), intent(out)    :: vout(Nloc)
+      integer       :: Nloc
+      complex(8)    :: vin(Nloc)
+      complex(8)    :: vout(Nloc)
     end subroutine arpack_operator_z
   end interface
 
