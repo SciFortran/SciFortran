@@ -47,9 +47,9 @@ additional variables (default values between `< >`, optional in `[ ]`):
 
 .. code-block:: bash
 
-   -DLONG_PREFIX = <yes>/no  #set a long or short prefix for the default installation directory  
+   -DLONG_PREFIX = <yes>/no  #set a long or short default installation prefix
        
-   -DCMAKE_INSTALL_PREFIX    #specify custom installation prefix  
+   -DCMAKE_INSTALL_PREFIX    #specify a custom installation prefix
    
    -DUSE_MPI = <yes>/no        #set use of MPI 
 
@@ -75,13 +75,49 @@ either:
 To actually link the library to any of your project we provide
 different solutions:
 
-* A generated `environment module <https://github.com/cea-hpc/modules>`_, installed to `~/.modules.d/scifor/<PLAT>/<VERSION>`  
-* A generated `bash` script at `<PREFIX>/bin/configvars.sh`, to be sourced for permanent loading.
+* A generated `environment module <https://github.com/cea-hpc/modules>`_,
+  installed below `~/.modules.d/scifor/`. Its name distinguishes the
+  compiler, branch, MPI mode, BLAS/LAPACK backend, ScaLAPACK setting,
+  and SciFortran version. Loading it prints the version, commit,
+  compiler, and detected numerical-library dependencies.
+
+* A generated `bash` script at
+  `<PREFIX>/bin/scifor_config_user.sh`, to be sourced for permanent
+  loading.
+
 * A generated `pkg-config
-  <https://github.com/freedesktop/pkg-config>`_ file to, installed to
-  `~/.pkgconfig.d/scifor.pc`
+  <https://github.com/freedesktop/pkg-config>`_ file at
+  `<PREFIX>/etc/scifor.pc`. Loading the environment module or sourcing
+  the generated user configuration script selects this file for the
+  active installation.
   
 which you can choose among by following the instructions printed on screen.
+
+When `CMAKE_INSTALL_PREFIX` is set, SciFortran installs to that exact
+directory. The environment-module name is generated separately from the
+build configuration, so a custom prefix does not collapse every build to
+`scifor/custom`. Installations that should coexist need distinct prefixes.
+On an HPC system, load the relevant compiler, MPI, and math-library
+modules before configuring so CMake finds the intended dependencies.
+
+.. code-block:: bash
+
+   cmake -S . -B build-mkl \
+     -DCMAKE_INSTALL_PREFIX=$HOME/opt/scifor-orfeo-mkl -DMKL_ROOT_DIR=$MKLROOT
+   cmake --build build-mkl -j
+   cmake --install build-mkl
+
+   cmake -S . -B build-openblas \
+     -DCMAKE_INSTALL_PREFIX=$HOME/opt/scifor-orfeo-openblas \
+     -DBLA_VENDOR=OpenBLAS -DWITH_SCALAPACK=ON
+   cmake --build build-openblas -j
+   cmake --install build-openblas
+
+The generated module paths include the detected backend and version,
+for example `scifor/gnu/openmpi/mkl/scalapack/4.30.0` and
+`scifor/gnu/openmpi/openblas/scalapack/4.30.0`. `LONG_PREFIX=OFF`
+selects a shared short default prefix; use separate explicit prefixes
+when multiple builds must be installed side by side.
 
 
 Binary releases for GitHub CI

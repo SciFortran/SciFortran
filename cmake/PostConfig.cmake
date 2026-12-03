@@ -17,11 +17,11 @@ set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY ON)
 
 #Create default .version file if following conditions are verified:
 #1. master branch
-#2. no custom path
-#3. no debug
-#4. no USE_MPI=off
-IF( (NOT "${BUILD_TYPE}" MATCHES "debug")
-    AND (NOT "${PATH_ID}" MATCHES "custom")
+#2. generated long prefix
+#3. release build
+#4. MPI enabled
+IF( "${BUILD_TYPE}" MATCHES "^release$"
+    AND (SCIFOR_USE_DEFAULT_PREFIX)
     AND (GIT_BRANCH MATCHES "master")
     AND (USE_MPI)
   )
@@ -36,7 +36,7 @@ ENDIF()
 
 
 #Build the library module for environment modules
-SET(TMP_MODULE_NAME "${MODULE_NAME}" CACHE PATH "Prefix prepended to install directories")
+SET(TMP_MODULE_NAME "${MODULE_NAME}" CACHE INTERNAL "SciFortran module name" FORCE)
 SET(TMP_ENV_MODULE_FILE ${LIB_TMP_ETC}/modules/${TMP_MODULE_NAME})
 CONFIGURE_FILE(${LIB_ENV}/module.in ${TMP_ENV_MODULE_FILE} @ONLY)
 MESSAGE(STATUS "${Red}Module file${ColourReset}: ${MODULE_NAME}")
@@ -73,9 +73,6 @@ INSTALL(FILES ${TMP_CONFIGVARS_GLOBAL_FILE} DESTINATION ${LIB_TARGET_BIN}/
 
 #Install version file
 INSTALL(FILES ${LIB_TMP_VER} DESTINATION ${LIB_TARGET_DIR} 
-  PERMISSIONS ${PERMISSION_700} SETUID)
-
-INSTALL(FILES ${LIB_TARGET_ETC}/${PROJECT_NAME}.pc DESTINATION $ENV{HOME}/.pkgconfig.d/
   PERMISSIONS ${PERMISSION_700} SETUID)
 
 INSTALL(DIRECTORY ${LIB_TARGET_ETC}/modules/ DESTINATION $ENV{HOME}/.modules.d)
@@ -115,7 +112,7 @@ ${Yellow}Method ADMIN: Add this line to the system shell configuration file, e.g
 ")
 
 
-SET(MODULE_FILE_NAME ${TMP_MODULE_NAME} CACHE PATH " ") 
+SET(MODULE_FILE_NAME ${TMP_MODULE_NAME} CACHE INTERNAL "SciFortran module name" FORCE)
 SET(CONFIG_FILE_PATH ${LIB_TARGET_BIN} CACHE PATH " ")
 
 

@@ -35,8 +35,19 @@ performance and access all `SciFortran` features.
    Support for linking MKL is offered via a custom `CMake
    macro`_   which should however be considered in beta development,
    as it is not universal and may end up in wrong linking
-   directives. Apple's vecLib is instead automatically recognized by
-   CMake, in any standard macOS system.
+   directives. Apple's Accelerate/vecLib is automatically recognized
+   by CMake on macOS. SciFortran records it as `apple-accelerate` or
+   `apple-veclib` in the generated environment-module name and reports
+   the selected library when the module is loaded. To select one
+   explicitly, configure with `-DBLA_VENDOR=Apple` for Accelerate or
+   `-DBLA_VENDOR=NAS` for vecLib.
+
+MPI vendor detection uses the compiler wrappers, include and library
+paths, and `mpiexec` location reported by CMake. If these do not expose
+the implementation name, set `SCIFOR_MPI_VENDOR` to `OpenMPI`,
+`MPICH`, or `IntelMPI` with the corresponding `-D` option. This sets
+the module label; it does not change which MPI implementation is found
+or linked.
    
    
 .. note::
