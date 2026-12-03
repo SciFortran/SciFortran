@@ -4,26 +4,26 @@ subroutine lanczos_arpack_d(MatVec,eval,evec,Nblock,Nitermax,bmat,v0,tol,&
   !Compute selected eigenpairs of a real symmetric matrix H.
   !MatVec applies H. In shift-invert mode OPinv must apply
   !(H-sigma*I)^(-1) to one vector.
-  procedure(arpack_operator_d)           :: MatVec
-  procedure(arpack_operator_d), optional :: OPinv
-  real(8), intent(out)                   :: eval(:)
-  real(8), intent(inout)                 :: evec(:,:)
-  integer, optional, intent(in)          :: Nblock
-  integer, optional, intent(in)          :: Nitermax
-  character(len=1), optional, intent(in) :: bmat
-  real(8), optional, intent(in)          :: v0(size(evec,1))
-  real(8), optional, intent(in)          :: tol
-  logical, optional, intent(in)          :: iverbose
-  logical, optional, intent(in)          :: vrandom
-  integer, optional, intent(out)         :: iexit
-  integer, optional, intent(out)         :: NumOp
-  integer, optional, intent(out)         :: Niter
-  character(len=*), optional, intent(in) :: which
-  real(8), optional, intent(in)          :: sigma
-  character(len=*), optional, intent(in) :: mode
-  integer, optional, intent(out)         :: Nconv
-  real(8), optional, intent(out)         :: rnorm(:)
-  real(8), optional, intent(out)         :: OrthErr
+  procedure(arpack_operator_d)           :: MatVec    !External procedure that carries out the matrix vector product
+  procedure(arpack_operator_d), optional :: OPinv     !Operator applying the action of :math:`(H-` :f:var:`sigma` :math:`\mathbb{I})^{-1}`
+  real(8), intent(out)                   :: eval(:)   !Eigenvalue vector (size :code:`[Neigen]`)
+  real(8), intent(inout)                 :: evec(:,:) !Eigenvector column matrix (size :code:`[Ns,Neigen]`)
+  integer, optional, intent(in)          :: Nblock    !Size of the ARPACK block (NCV)
+  integer, optional, intent(in)          :: Nitermax  !Maximum number of iterations
+  character(len=1), optional, intent(in) :: bmat      !Flag to select standard ( :code:`I` ) or generalized ( :code:`G`) eigenvalue problem. Default :code:`I` .
+  real(8),dimension(size(evec,1)), optional, intent(in) :: v0 !Initial vector guess (default random)
+  real(8), optional, intent(in)          :: tol  !Tolerance (default :code:`0d0`)
+  logical, optional, intent(in)          :: iverbose !Verbosity flag (default :code:`.false.` )
+  logical, optional, intent(in)          :: vrandom  !Flag to initialize a constant initial vector if no :f:var:`v0` is provided (default :code:`true` )
+  integer, optional, intent(out)         :: iexit    !Variable containing the ARPACK exit status
+  integer, optional, intent(out)         :: NumOp    !Variable containing the number of Matrix-Vector products
+  integer, optional, intent(out)         :: Niter    !Variable containing the number of executed iterations
+  character(len=*), optional, intent(in) :: which    !ARPACK parameter to select which eigenvalues to calculate
+  real(8), optional, intent(in)          :: sigma    !Target energy for :f:var:`OPinv`
+  character(len=*), optional, intent(in) :: mode     !Flag to select ARPACK mode
+  integer, optional, intent(out)         :: Nconv    !Number of converged eigenpairs
+  real(8), optional, intent(out)         :: rnorm(:) !List of absolute standard-problem residual norms
+  real(8), optional, intent(out)         :: OrthErr  !Scalar output metric that measures how orthonormal the computed eigenvectors are
   !Dimensions and parameters
   integer                                :: Ns,Neigen
   integer                                :: maxncv,ldv,n,nconv_,ncv,nev

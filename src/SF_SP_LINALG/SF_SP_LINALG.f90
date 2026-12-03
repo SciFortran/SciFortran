@@ -32,58 +32,63 @@ module SF_SP_LINALG
   end interface
 
   interface eigsh
-    !Compute k=size(eval) eigenpairs of a sparse real symmetric or
-    !complex Hermitian operator H, supplied through MatVec(Nloc,vin,vout).
-    !eval is an output vector of length k; evec is an output array with
-    !shape [Nloc,k], and column j corresponds to eval(j). Nloc is the
-    !full dimension in serial and the local vector length in PARPACK.
-    !Converged eigenpairs occupy 1:Nconv in ascending physical eigenvalue
-    !order; remaining eval and evec entries are zero. If Nconv is absent,
-    !the caller must use iexit and/or residual checks to detect partial
+    !Compute :f:var:`k=size(eval)` eigenpairs of a sparse real symmetric or
+    !complex Hermitian operator H, supplied through :f:var:`MatVec` :code:`(Nloc,vin,vout)`.
+    !:f:var:`eval` is an output vector of length :code:`k`; :f:var:`evec` is an output array with
+    !shape :code:`[Nloc,k]`, and column :code:`j` corresponds to :f:var:`eval(j)`.
+    !:code:`Nloc` is the full dimension in serial and the local vector length in PARPACK.
+    !Converged eigenpairs occupy :code:`1:` :f:var:`Nconv` in ascending physical eigenvalue
+    !order; remaining :f:var:`eval` and :f:var:`evec` entries are zero. If :f:var:`Nconv` is absent,
+    !the caller must use :f:var:`iexit` and/or residual checks to detect partial
     !convergence.
     !
     !Optional arguments retain the historical positional order and are
-    !appended after Niter. Nblock is NCV (default 10*k, raised when needed
-    !to at least k+2); Nitermax defaults to 512; tol defaults to zero,
-    !which asks ARPACK for its machine-precision criterion; bmat defaults
-    !to 'I' in the historical serial interface; v0 defaults to a random
-    !start of length Nloc, or a constant start when vrandom is false.
-    !iverbose defaults to false. which accepts SA, LA, SM, LM, or BE
-    !for real matrices;
-    !complex Hermitian SA/LA map to ARPACK SR/LR and BE is invalid. With
-    !no sigma, omitted which preserves the historical SA default.
+    !appended after :f:var:`Niter`. :f:var:`Nblock` is NCV (default :code:`10*k`, raised when needed
+    !to at least :code:`k+2`); :f:var:`Nitermax` defaults to :code:`512`; :f:var:`tol` defaults to zero,
+    !which asks ARPACK for its machine-precision criterion; :f:var:`bmat` defaults
+    !to :code:`'I'` in the historical serial interface; :f:var:`v0` defaults to a random
+    !start of length :code:`Nloc`, or a constant start when :f:var:`vrandom` is :code:`.false.`.
+    !:f:var:`iverbose` defaults to :code:`.false.`. :f:var:`which` specifies which eigenvalues to
+    !compute and accepts :code:`SA` (Smallest Algebraic), :code:`LA` (Largest Algebraic),
+    !:code:`SM` (Smallest Magnitude), :code:`LM` (Largest Magnitude), or :code:`BE` (Both Ends: half from
+    !each end of the spectrum, one extra from the high end if :code:`k` is odd) for real
+    !matrices; complex Hermitian :code:`SA` / :code:`LA` map to ARPACK :code:`SR` (Smallest Real) /
+    !:code:`LR` (Largest Real) and :code:`BE` is invalid. With no :f:var:`sigma`, omitted :f:var:`which`
+    !preserves the historical :code:`SA` default.
     !
-    !sigma and OPinv must be supplied together. sigma is a real target
-    !energy; OPinv(Nloc,vin,vout) must apply exactly the action of
-    !:math:`(H-\sigma \mathbb{I})^{-1}`. With sigma present, mode defaults to 'normal' and
-    !is the only supported mode. which then refers to transformed
-    !eigenvalues; omitted which defaults to LM, selecting the eigenvalues
-    !nearest sigma when the inverse is exact. A shift alone does not
-    !factor or solve H-sigma*I. The callback may use a sparse factorization
+    !:f:var:`sigma` and :f:var:`OPinv` must be supplied together. :f:var:`sigma` is a real target
+    !energy; :f:var:`OPinv` :code:`(Nloc,vin,vout)` must apply exactly the action of
+    !:math:`(H-\sigma \mathbb{I})^{-1}`. With :f:var:`sigma` present, :f:var:`mode` defaults to :code:`'normal'` and
+    !is the only supported mode. :f:var:`which` then refers to transformed
+    !eigenvalues; omitted :f:var:`which` defaults to :code:`LM`, selecting the eigenvalues
+    !nearest :f:var:`sigma` when the inverse is exact. A shift alone does not
+    !factor or solve :math:`H-\sigma I`. The callback may use a sparse factorization
     !or an iterative linear solve; an arbitrary preconditioner is not a
-    !substitute for OPinv. Iterative solves must be accurate enough for the
-    !requested Ritz residuals. sigma must not make H-sigma*I singular. This
-    !extension supports standard problems only. The request is for k
-    !pairs, not for a complete energy interval: Nconv counts converged
+    !substitute for :f:var:`OPinv`. Iterative solves must be accurate enough for the
+    !requested Ritz residuals. :f:var:`sigma` must not make :math:`H-\sigma I` singular. This
+    !extension supports standard problems only. The request is for :code:`k`
+    !pairs, not for a complete energy interval: :f:var:`Nconv` counts converged
     !requested pairs, but does not certify that every level in
     !:math:`|E-\sigma| \le \Delta` has been returned. Completeness needs an independent
     !interval count or a validated spectral-boundary check.
     !
-    !Nconv reports the converged count. Optional rnorm must have length
-    !at least k and returns absolute standard-problem residual norms
-    !:math:`||H u-\lambda u||` in :code:`1:Nconv`; its tail is -1. This costs one extra
-    !MatVec per converged pair. OrthErr returns :math:`||U^H U-I||_{F}`. NumOp
-    !counts ARPACK applications of MatVec (regular mode) or OPinv
-    !(shift-invert), excluding diagnostic MatVec calls. Niter and iexit
+    !:f:var:`Nconv` reports the converged count. Optional :f:var:`rnorm` must have length
+    !at least :code:`k` and returns absolute standard-problem residual norms
+    !:math:`||H u-\lambda u||` in :code:`1:` :f:var:`Nconv`; its tail is :code:`-1`. This costs one extra
+    !:f:var:`MatVec` per converged pair. :f:var:`OrthErr` returns :math:`||U^H U-I||_{F}`. :f:var:`NumOp`
+    !counts ARPACK applications of :f:var:`MatVec` (regular mode) or :f:var:`OPinv`
+    !(shift-invert), excluding diagnostic :f:var:`MatVec` calls. :f:var:`Niter` and :f:var:`iexit`
     !return ARPACK's iteration count and status. Invalid dimensions,
-    !nonpositive iteration limits, negative tolerance, unsupported mode,
-    !invalid which, and unmatched sigma/OPinv are errors.
+    !nonpositive iteration limits, negative tolerance, unsupported :f:var:`mode`,
+    !invalid :f:var:`which`, and unmatched :f:var:`sigma` / :f:var:`OPinv` are errors.
     !
-    !PARPACK takes MpiComm first. MatVec and OPinv receive local vector
-    !segments; eval, Nconv, rnorm, OrthErr, NumOp, Niter and iexit are
+    !PARPACK takes :code:`MpiComm` first. :f:var:`MatVec` and :f:var:`OPinv` receive local vector
+    !segments; :f:var:`eval`, :f:var:`Nconv`, :f:var:`rnorm`, :f:var:`OrthErr`, :f:var:`NumOp`, :f:var:`Niter` and :f:var:`iexit` are
     !replicated. Ranks must pass the same solver options and optional
     !diagnostics/start-vector presence. Collective callbacks are invoked
-    !on every rank. MPI_COMM_NULL is a no-op.
+    !on every rank. :code:`MPI_COMM_NULL` is a no-op.
+
+
     module procedure :: lanczos_arpack_d
     module procedure :: lanczos_arpack_c
 #ifdef _MPI
@@ -116,16 +121,16 @@ module SF_SP_LINALG
     !Lanczos method, without re-orthogonalization.
     !
     !The tridiagonal matrix is diagonalized with :f:func_inline:`eigh` at each iteration, and the iterations stop when the Lanczos
-    !coefficient b falls below :f:var:`threshold`, or when the change of the lowest eigenvalue between two consecutive iterations
+    !coefficient :code:`b` falls below :f:var:`threshold`, or when the change of the lowest eigenvalue between two consecutive iterations
     !falls below :f:var:`threshold`, a test that starts after :f:var:`ncheck` iterations, or at :f:var:`Nitermax` iterations. The
     !eigenvector is then rebuilt with a second Lanczos pass, so the number of matrix-vector products, returned in :f:var:`NumOp`,
     !is about twice the number of iterations. On input :f:var:`Vect` is the starting vector: if it is zero a random vector (a
-    !constant one if :f:var:`vrandom` is false) is generated. On output :f:var:`Vect` is the normalized eigenvector and
+    !constant one if :f:var:`vrandom` is :code:`.false.`) is generated. On output :f:var:`Vect` is the normalized eigenvector and
     !:f:var:`Nitermax` is the number of iterations done. The eigenvalue is real also for complex hermitian matrices.
     !
     !The values of :f:var:`iverbose`, :f:var:`threshold`, :f:var:`ncheck` and :f:var:`vrandom` are stored in module variables and
-    !keep their value in the following calls, also those that do not pass them. The default values are false, :code:`1d-12`, 10
-    !and true.
+    !keep their value in the following calls, also those that do not pass them. The default values are :code:`.false.`, :code:`1d-12`, :code:`10`
+    !and :code:`.true.`.
     !
     !The parallel versions :f:func_inline:`mpi_lanczos_eigh_d` and :f:func_inline:`mpi_lanczos_eigh_c` are available only when
     !compiling with :code:`_MPI`. They take the MPI communicator :f:var:`MpiComm` as first argument. The vectors are distributed
@@ -148,8 +153,8 @@ module SF_SP_LINALG
     !non-zero vector :f:var:`vin`.
     !
     !The coefficients of the tridiagonal matrix are returned in :f:var:`alanc` (diagonal) and :f:var:`blanc` (off-diagonal), real
-    !also in the complex case, with :code:`blanc(i+1)` connecting the elements :code:`i` and :code:`i+1`, so that :code:`blanc(1)`
-    !is not set. The number of iterations is :code:`size(alanc)`, and the iteration stops earlier if the Lanczos coefficient b
+    !also in the complex case, with :f:var:`blanc` :code:`(i+1)` connecting the elements :code:`i` and :code:`i+1`, so that :f:var:`blanc` :code:`(1)`
+    !is not set. The number of iterations is :code:`size(` :f:var:`alanc` :code:`)`, and the iteration stops earlier if the Lanczos coefficient :code:`b`
     !falls below :f:var:`threshold` (default :code:`1d-12`, stored in a module variable that keeps its value in the following
     !calls), the remaining elements being left unchanged. In the serial versions :f:var:`vin` is overwritten: it is normalized and
     !then advanced up to the last Lanczos vector. The program stops if the norm of :f:var:`vin` is zero.
@@ -170,7 +175,7 @@ module SF_SP_LINALG
 
 
   interface sp_dvdson_eigh
-    !This subroutine computes the lowest :code:`Neigen=size(eval)` eigenpairs of a large sparse real symmetric matrix :math:`H`,
+    !This subroutine computes the lowest :code:`Neigen=size(` :f:var:`eval` :code:`)` eigenpairs of a large sparse real symmetric matrix :math:`H`,
     !defined only through its action on a vector, :code:`vout = H*vin`, by the user routine :f:var:`MatVec`, using the Davidson
     !method (routine :code:`DVDSON`). The eigenvalues are returned in :f:var:`eval` in ascending order, and the eigenvectors in
     !the columns of :f:var:`evec`, which has shape :code:`[Ns,Neigen]`. The program stops if :f:var:`evec` does not have the shape
