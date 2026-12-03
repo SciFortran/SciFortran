@@ -4,7 +4,7 @@ subroutine lanczos_parpack_d(MpiComm,MatVec,eval,evec,Nblock,Nitermax,&
   !Compute selected eigenpairs of a distributed real symmetric matrix H.
   !MatVec and OPinv receive local vector segments. In shift-invert mode
   !OPinv must apply (H-sigma*I)^(-1) collectively.
-  integer, intent(in)                    :: MpiComm
+  integer, intent(in)                    :: MpiComm !MPI communicator
   procedure(arpack_operator_d)           :: MatVec
   procedure(arpack_operator_d), optional :: OPinv
   real(8), intent(out)                   :: eval(:)
