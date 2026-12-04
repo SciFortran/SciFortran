@@ -17,13 +17,13 @@ proc ModulesHelp { } {
         global version build_id branch revision compiler compiler_version
         global build_type blas lapack scalapack mpi
         puts stderr "\tScientific Fortran (SciFortran) $version"
-        puts stderr "\tBranch: $branch (commit $revision)"
-        puts stderr "\tBuild: $build_id; $build_type"
+        puts stderr "\tBranch          : $branch (commit $revision)"
+        puts stderr "\tBuild           : $build_id; $build_type"
         puts stderr "\tFortran compiler: $compiler ($compiler_version)"
-        puts stderr "\tBLAS: $blas"
-        puts stderr "\tLAPACK: $lapack"
-        puts stderr "\tScaLAPACK: $scalapack"
-        puts stderr "\tMPI: $mpi"
+        puts stderr "\tBLAS            : $blas"
+        puts stderr "\tLAPACK          : $lapack"
+        puts stderr "\tScaLAPACK       : $scalapack"
+        puts stderr "\tMPI             : $mpi"
 }
 
 module-whatis "Scientific Fortran (SciFortran) $version ($build_id; $branch; $blas; $lapack; $scalapack; $mpi)"
@@ -39,10 +39,10 @@ prepend-path INCLUDE_PATH       "$root/include"
 
 if { [module-info mode load] } {
     puts stderr "Loaded SciFortran $version ($branch, commit $revision)"
-    puts stderr "  Compiler: $compiler ($compiler_version, $build_type)"
-    puts stderr "  BLAS: $blas"
-    puts stderr "  LAPACK: $lapack"
+    puts stderr "  Compiler : $compiler ($compiler_version, $build_type)"
+    puts stderr "  BLAS     : $blas"
+    puts stderr "  LAPACK   : $lapack"
     puts stderr "  ScaLAPACK: $scalapack"
-    puts stderr "  MPI: $mpi"
+    puts stderr "  MPI      : $mpi"
 }
 #EOF

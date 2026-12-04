@@ -76,49 +76,24 @@ ENDIF()
 
 IF(EXISTS "${MKL_LINK_TOOL}")
   
-  #CHECK IF SCALAPACK IS ACTUALLY SUPPORTED
-  FIND_LIBRARY(MKL_SCALAPACK_LIBRARY
-    NAMES mkl_scalapack_lp64 mkl_scalapack_core mkl_scalapack
-    PATHS ${MKL_ROOT_DIR}/lib
-    ${MKL_ROOT_DIR}/lib/intel64
-    ${MKL_ROOT_DIR}/lib/${CMAKE_LIBRARY_ARCHITECTURE}
-    $ENV{INTEL}/mkl/lib/intel64
-    NO_DEFAULT_PATH)
-  
-  FIND_LIBRARY(MKL_BLACS_LIBRARY
-    NAMES mkl_blacs mkl_blacs_lp64 mkl_blacs_mpich_lp64 mkl_blacs_intelmpi_lp64 mkl_blacs_openmpi_lp64
-    PATHS ${MKL_ROOT_DIR}/lib
-    ${MKL_ROOT_DIR}/lib/intel64
-    ${MKL_ROOT_DIR}/lib/${CMAKE_LIBRARY_ARCHITECTURE}
-    $ENV{INTEL}/mkl/lib/intel64
-    NO_DEFAULT_PATH)
-
-  IF(MKL_SCALAPACK_LIBRARY AND MKL_BLACS_LIBRARY)
-    MESSAGE(STATUS "Found MKL Scalapack support")
-    SET(MKL_SCALAPACK_FOUND TRUE)
-  ENDIF()
-
   #These options can be made available to the user in the end
   SET(MKL_PARALLEL  "--parallel=no")
   SET(MKL_LINKING   "--linking=dynamic")
-  IF(MKL_SCALAPACK_FOUND)
-    SET(MKL_SCALAPACK "--cluster_library=scalapack")
-  ENDIF()
   
   IF(APPLE)			#do something specific for Apple
     IF(${CMAKE_Fortran_COMPILER_ID} MATCHES GNU)
-      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -libs ${MKL_PARALLEL} ${MKL_LINKING} ${MKL_SCALAPACK})
+      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -libs ${MKL_PARALLEL} ${MKL_LINKING})
       set(MKL_LINK_TOOL_INCS ${MKL_LINK_TOOL} -check_mkl_presence -opts)
     ELSE()
-      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -c intel_f -libs ${MKL_PARALLEL} ${MKL_LINKING} ${MKL_SCALAPACK})
+      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -c intel_f -libs ${MKL_PARALLEL} ${MKL_LINKING})
       set(MKL_LINK_TOOL_INCS ${MKL_LINK_TOOL} -check_mkl_presence -c intel_f -opts)
     ENDIF()    
   ELSE()			#Linux only system    
     IF(${CMAKE_Fortran_COMPILER_ID} MATCHES GNU)
-      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -c gnu_f -libs ${MKL_PARALLEL} ${MKL_LINKING} ${MKL_SCALAPACK})
+      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -c gnu_f -libs ${MKL_PARALLEL} ${MKL_LINKING})
       set(MKL_LINK_TOOL_INCS ${MKL_LINK_TOOL} -check_mkl_presence -c gnu_f -opts)
     ELSE()
-      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -c intel_f -libs ${MKL_PARALLEL} ${MKL_LINKING} ${MKL_SCALAPACK})
+      set(MKL_LINK_TOOL_LIBS ${MKL_LINK_TOOL} -check_mkl_presence -c intel_f -libs ${MKL_PARALLEL} ${MKL_LINKING})
       set(MKL_LINK_TOOL_INCS ${MKL_LINK_TOOL} -check_mkl_presence -c intel_f -opts)
     ENDIF()    
   ENDIF()
@@ -214,35 +189,6 @@ ELSE()
   ENDIF()
 
  
-  #TRY TO FIND SCALAPACK SUPPORT
-  FIND_LIBRARY(MKL_SCALAPACK_LIB
-    NAMES  mkl_scalapack_lp64 mkl_scalapack_core mkl_scalapack
-    PATHS
-    ${MKL_ROOT_DIR}/lib
-    ${MKL_ROOT_DIR}/lib/intel64
-    ${MKL_ROOT_DIR}/lib/${CMAKE_LIBRARY_ARCHITECTURE}
-    $ENV{INTEL}/mkl/lib/intel64
-    NO_DEFAULT_PATH)
-  
-  FIND_LIBRARY(MKL_BLACS_LIB
-    NAMES mkl_blacs mkl_blacs_lp64 mkl_blacs_mpich_lp64 mkl_blacs_intelmpi_lp64 mkl_blacs_openmpi_lp64
-    PATHS
-    ${MKL_ROOT_DIR}/lib
-    ${MKL_ROOT_DIR}/lib/intel64
-    ${MKL_ROOT_DIR}/lib/${CMAKE_LIBRARY_ARCHITECTURE}
-    $ENV{INTEL}/mkl/lib/intel64
-    NO_DEFAULT_PATH)
-
-  IF(MKL_SCALAPACK_LIB AND MKL_BLACS_LIB)
-    SET(MKL_SCALAPACK_FOUND TRUE)
-    GET_FILENAME_COMPONENT(MKL_SCALAPACK_LIBRARY ${MKL_SCALAPACK_LIB} NAME_WE)
-    GET_FILENAME_COMPONENT(MKL_BLACS_LIBRARY ${MKL_BLACS_LIB} NAME_WE)
-    STRING(REGEX REPLACE "libmkl" "mkl" MKL_SCALAPACK_LIBRARY "${MKL_SCALAPACK_LIBRARY}")
-    STRING(REGEX REPLACE "libmkl" "mkl" MKL_BLACS_LIBRARY "${MKL_BLACS_LIBRARY}")
-  ENDIF()
-
-
-  
   
   #SET INCLUDE PATH
   SET(MKL_INCLUDE ${MKL_INCLUDE_DIR})
@@ -278,11 +224,7 @@ ELSE()
   ENDIF()
 
 
-  IF(MKL_SCALAPACK_FOUND)
-    SET(MKL_LIBRARIES "-L${MKL_LIBS_PATH} -l${LP64_LIB} -l${SEQUENTIAL_LIB} -l${CORE_LIB} -l${MKL_SCALAPACK_LIBRARY} -l${MKL_BLACS_LIBRARY} -L${OS_LIBS_PATH} -l${PTHREAD_LIB} -l${MATH_LIB} -l${DL_LIB}")
-  ELSE()
-    SET(MKL_LIBRARIES "-L${MKL_LIBS_PATH} -l${LP64_LIB} -l${SEQUENTIAL_LIB} -l${CORE_LIB}  -L${OS_LIBS_PATH} -l${PTHREAD_LIB} -l${MATH_LIB} -l${DL_LIB}")
-  ENDIF()
+  SET(MKL_LIBRARIES "-L${MKL_LIBS_PATH} -l${LP64_LIB} -l${SEQUENTIAL_LIB} -l${CORE_LIB} -L${OS_LIBS_PATH} -l${PTHREAD_LIB} -l${MATH_LIB} -l${DL_LIB}")
   
   
 ENDIF()
