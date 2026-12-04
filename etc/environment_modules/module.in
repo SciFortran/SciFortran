@@ -10,7 +10,6 @@ set compiler_version {@CMAKE_Fortran_COMPILER_VERSION@}
 set build_type {@BUILD_TYPE@}
 set blas {@SCIFOR_BLAS_INFO@}
 set lapack {@SCIFOR_LAPACK_INFO@}
-set scalapack {@SCIFOR_SCALAPACK_INFO@}
 set mpi {@SCIFOR_MPI_INFO@}
 
 proc ModulesHelp { } {
@@ -22,7 +21,6 @@ proc ModulesHelp { } {
         puts stderr "\tFortran compiler: $compiler ($compiler_version)"
         puts stderr "\tBLAS            : $blas"
         puts stderr "\tLAPACK          : $lapack"
-        puts stderr "\tScaLAPACK       : $scalapack"
         puts stderr "\tMPI             : $mpi"
 }
 
@@ -42,7 +40,6 @@ if { [module-info mode load] } {
     puts stderr "  Compiler : $compiler ($compiler_version, $build_type)"
     puts stderr "  BLAS     : $blas"
     puts stderr "  LAPACK   : $lapack"
-    puts stderr "  ScaLAPACK: $scalapack"
     puts stderr "  MPI      : $mpi"
 }
 #EOF
