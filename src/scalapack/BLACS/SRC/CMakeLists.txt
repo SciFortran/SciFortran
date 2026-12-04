@@ -77,7 +77,5 @@ target_compile_definitions(scalapack-blacs-c PRIVATE CallFromC)
 foreach(_blacs_target IN ITEMS scalapack-blacs-fortran scalapack-blacs-c)
   set_target_properties(${_blacs_target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_link_libraries(${_blacs_target} PRIVATE MPI::MPI_C)
-  target_sources(scalapack PRIVATE $<TARGET_OBJECTS:${_blacs_target}>)
 endforeach()
-
 target_sources(scalapack PRIVATE ${internal})
